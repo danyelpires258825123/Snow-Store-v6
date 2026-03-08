@@ -1,0 +1,482 @@
+--// Nyx Store UI | LocalScript (COMPLETO - Background Image Fix)
+--// MOBILE + PC | 2025
+
+repeat task.wait() until game:IsLoaded()
+
+--------------------------------------------------
+-- SERVICES
+--------------------------------------------------
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+--------------------------------------------------
+-- CONFIG
+--------------------------------------------------
+local BUTTON_IMAGE = "rbxassetid://111013156483846"
+local BACKGROUND_IMAGE = "rbxassetid://111013156483846"
+local UI_NAME = "Nyx Store | FPS Flick"
+local DISCORD_LINK = "https://discord.gg/xxxxxxxx"   -- Mude para o seu real
+
+--------------------------------------------------
+-- STATE
+--------------------------------------------------
+local State = {
+	AssistAim = false,
+	WallCheck = true,
+	ShowFOV = false,
+	FOVSize = 200,
+	ESP = false,
+	Tracer = false,
+	RGB = false,
+	RGB_Speed = 1.8,
+	CustomColor = Color3.fromRGB(255, 0, 0)
+}
+
+--------------------------------------------------
+-- GUI BASE
+--------------------------------------------------
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = PlayerGui
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Name = "NyxStoreUI"
+
+local ToggleButton = Instance.new("ImageButton")
+ToggleButton.Parent = ScreenGui
+ToggleButton.Size = UDim2.fromOffset(60,60)
+ToggleButton.Position = UDim2.fromScale(0.08,0.4)
+ToggleButton.Image = BUTTON_IMAGE
+ToggleButton.BackgroundColor3 = Color3.fromRGB(25,25,25)
+ToggleButton.Active = true
+ToggleButton.Draggable = true
+ToggleButton.AutoButtonColor = false
+Instance.new("UICorner", ToggleButton).CornerRadius = UDim.new(1,0)
+
+local Panel = Instance.new("Frame")
+Panel.Parent = ScreenGui
+Panel.Size = UDim2.fromOffset(330,480)
+Panel.Position = UDim2.fromScale(0.35,0.25)
+Panel.BackgroundColor3 = Color3.fromRGB(18,18,18)
+Panel.BackgroundTransparency = 0.35  -- Ajuste se o fundo ficar muito escuro/claro
+Panel.Visible = false
+Panel.Active = true
+Panel.Draggable = true
+Instance.new("UICorner", Panel).CornerRadius = UDim.new(0,12)
+
+local BackgroundImage = Instance.new("ImageLabel")
+BackgroundImage.Name = "BackgroundImage"
+BackgroundImage.Parent = Panel
+BackgroundImage.Size = UDim2.new(1,0,1,0)
+BackgroundImage.Position = UDim2.new(0,0,0,0)
+BackgroundImage.BackgroundTransparency = 1
+BackgroundImage.Image = BACKGROUND_IMAGE
+BackgroundImage.ImageTransparency = 0.4  -- Ajuste: 0 = forte | 0.5 = suave
+BackgroundImage.ScaleType = Enum.ScaleType.Crop
+BackgroundImage.ZIndex = 0
+
+local Title = Instance.new("TextLabel")
+Title.Parent = Panel
+Title.Size = UDim2.new(1,0,0,40)
+Title.BackgroundColor3 = Color3.fromRGB(180,0,0)
+Title.Text = UI_NAME
+Title.TextColor3 = Color3.new(1,1,1)
+Title.Font = Enum.Font.GothamBold
+Title.TextSize = 14
+Title.ZIndex = 2
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Parent = Title
+CloseBtn.Size = UDim2.fromOffset(35,35)
+CloseBtn.Position = UDim2.new(1,-38,0,2)
+CloseBtn.Text = "X"
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 16
+CloseBtn.TextColor3 = Color3.new(1,1,1)
+CloseBtn.BackgroundTransparency = 1
+CloseBtn.ZIndex = 3
+CloseBtn.MouseButton1Click:Connect(function()
+	Panel.Visible = false
+end)
+
+--------------------------------------------------
+-- TABS
+--------------------------------------------------
+local Tabs = Instance.new("Frame")
+Tabs.Parent = Panel
+Tabs.Position = UDim2.fromOffset(0,40)
+Tabs.Size = UDim2.new(1,0,0,35)
+Tabs.BackgroundTransparency = 1
+Tabs.ZIndex = 2
+
+local function CreateTab(name,x)
+	local b = Instance.new("TextButton")
+	b.Parent = Tabs
+	b.Size = UDim2.fromOffset(100,30)
+	b.Position = UDim2.fromOffset(x,2)
+	b.Text = name
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 13
+	b.BackgroundColor3 = Color3.fromRGB(30,30,30)
+	b.TextColor3 = Color3.new(1,1,1)
+	b.ZIndex = 3
+	Instance.new("UICorner", b).CornerRadius = UDim.new(0,6)
+	return b
+end
+
+local TabAssistAim = CreateTab("Assist Aim",10)
+local TabVisual = CreateTab("Visual",120)
+local TabDiscord = CreateTab("Discord",230)
+
+local function CreatePage()
+	local f = Instance.new("Frame")
+	f.Parent = Panel
+	f.Position = UDim2.fromOffset(0,80)
+	f.Size = UDim2.new(1,0,1,-80)
+	f.BackgroundTransparency = 1
+	f.Visible = false
+	f.ZIndex = 2
+	return f
+end
+
+local AssistAimPage = CreatePage()
+local VisualPage = CreatePage()
+local DiscordPage = CreatePage()
+AssistAimPage.Visible = true
+
+--------------------------------------------------
+-- CHECKBOX
+--------------------------------------------------
+local function CreateCheckbox(parent, text, y, callback)
+	local container = Instance.new("Frame")
+	container.Parent = parent
+	container.Size = UDim2.new(0.9,0,0,32)
+	container.Position = UDim2.fromOffset(15,y)
+	container.BackgroundColor3 = Color3.fromRGB(40,40,40)
+	container.ZIndex = 5
+	Instance.new("UICorner", container).CornerRadius = UDim.new(0,6)
+	
+	local checkbox = Instance.new("Frame")
+	checkbox.Parent = container
+	checkbox.Size = UDim2.fromOffset(20,20)
+	checkbox.Position = UDim2.fromOffset(8,6)
+	checkbox.BackgroundColor3 = Color3.fromRGB(0,0,0)
+	checkbox.ZIndex = 6
+	Instance.new("UICorner", checkbox).CornerRadius = UDim.new(0,4)
+	
+	local checkmark = Instance.new("TextLabel")
+	checkmark.Parent = checkbox
+	checkmark.Size = UDim2.new(1,0,1,0)
+	checkmark.BackgroundTransparency = 1
+	checkmark.Text = "✓"
+	checkmark.TextColor3 = Color3.new(1,1,1)
+	checkmark.Font = Enum.Font.GothamBold
+	checkmark.TextSize = 14
+	checkmark.Visible = false
+	checkmark.ZIndex = 7
+	
+	local label = Instance.new("TextLabel")
+	label.Parent = container
+	label.Position = UDim2.fromOffset(36,0)
+	label.Size = UDim2.new(1,-44,1,0)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = Color3.new(1,1,1)
+	label.Font = Enum.Font.Gotham
+	label.TextSize = 13
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.ZIndex = 6
+	
+	local btn = Instance.new("TextButton")
+	btn.Parent = container
+	btn.Size = UDim2.new(1,0,1,0)
+	btn.BackgroundTransparency = 1
+	btn.Text = ""
+	btn.ZIndex = 8
+	
+	local state = false
+	
+	local function UpdateVisual()
+		if state then
+			checkbox.BackgroundColor3 = Color3.fromRGB(200,0,0)
+			checkmark.Visible = true
+		else
+			checkbox.BackgroundColor3 = Color3.fromRGB(0,0,0)
+			checkmark.Visible = false
+		end
+	end
+	
+	btn.MouseButton1Click:Connect(function()
+		state = not state
+		UpdateVisual()
+		callback(state)
+	end)
+	
+	btn.MouseEnter:Connect(function()
+		container.BackgroundColor3 = Color3.fromRGB(50,50,50)
+	end)
+	
+	btn.MouseLeave:Connect(function()
+		container.BackgroundColor3 = Color3.fromRGB(40,40,40)
+	end)
+	
+	UpdateVisual() -- inicial
+end
+
+--------------------------------------------------
+-- SLIDER (simplificado, mas funcional)
+--------------------------------------------------
+local function CreateSlider(parent, text, y, min, max, default, callback, isInteger)
+	local container = Instance.new("Frame")
+	container.Parent = parent
+	container.Size = UDim2.new(0.9,0,0,50)
+	container.Position = UDim2.fromOffset(15,y)
+	container.BackgroundColor3 = Color3.fromRGB(35,35,35)
+	container.ZIndex = 5
+	Instance.new("UICorner", container).CornerRadius = UDim.new(0,8)
+	
+	local label = Instance.new("TextLabel")
+	label.Parent = container
+	label.Size = UDim2.new(1,-20,0,20)
+	label.Position = UDim2.fromOffset(10,5)
+	label.BackgroundTransparency = 1
+	label.Text = text .. ": " .. default
+	label.TextColor3 = Color3.new(1,1,1)
+	label.Font = Enum.Font.Gotham
+	label.TextSize = 12
+	label.TextXAlignment = Enum.TextXAlignment.Left
+	label.ZIndex = 6
+	
+	local track = Instance.new("Frame")
+	track.Parent = container
+	track.Position = UDim2.fromOffset(10,28)
+	track.Size = UDim2.new(1,-20,0,6)
+	track.BackgroundColor3 = Color3.fromRGB(60,60,60)
+	track.ZIndex = 6
+	Instance.new("UICorner", track).CornerRadius = UDim.new(0,3)
+	
+	local fill = Instance.new("Frame")
+	fill.Parent = track
+	fill.BackgroundColor3 = Color3.fromRGB(200,0,0)
+	fill.Size = UDim2.fromScale((default-min)/(max-min),1)
+	fill.ZIndex = 7
+	Instance.new("UICorner", fill).CornerRadius = UDim.new(0,3)
+	
+	local thumb = Instance.new("Frame")
+	thumb.Parent = track
+	thumb.Size = UDim2.fromOffset(14,14)
+	thumb.Position = UDim2.new((default-min)/(max-min), -7, 0.5, -7)
+	thumb.BackgroundColor3 = Color3.fromRGB(255,255,255)
+	thumb.ZIndex = 8
+	Instance.new("UICorner", thumb).CornerRadius = UDim.new(1,0)
+	
+	local dragging = false
+	
+	local clickArea = Instance.new("TextButton")
+	clickArea.Parent = container
+	clickArea.Position = UDim2.fromOffset(10,25)
+	clickArea.Size = UDim2.new(1,-20,0,15)
+	clickArea.BackgroundTransparency = 1
+	clickArea.Text = ""
+	clickArea.ZIndex = 9
+	
+	local function UpdateValue(relativeX)
+		local clamped = math.clamp(relativeX, 0, 1)
+		fill.Size = UDim2.fromScale(clamped, 1)
+		thumb.Position = UDim2.new(clamped, -7, 0.5, -7)
+		local value = min + (max - min) * clamped
+		if isInteger then value = math.floor(value + 0.5) end
+		label.Text = text .. ": " .. (isInteger and value or string.format("%.2f", value))
+		callback(value)
+	end
+	
+	clickArea.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			Panel.Draggable = false
+			local x = (input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X
+			UpdateValue(x)
+		end
+	end)
+	
+	UIS.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local x = (input.Position.X - track.AbsolutePosition.X) / track.AbsoluteSize.X
+			UpdateValue(x)
+		end
+	end)
+	
+	UIS.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = false
+			Panel.Draggable = true
+		end
+	end)
+end
+
+--------------------------------------------------
+-- COLOR PICKER (RAINBOW BAR)
+--------------------------------------------------
+local PickerHolder = Instance.new("Frame")
+PickerHolder.Parent = VisualPage
+PickerHolder.Size = UDim2.new(0.9,0,0,70)
+PickerHolder.Position = UDim2.fromOffset(15,200)
+PickerHolder.BackgroundColor3 = Color3.fromRGB(35,35,35)
+PickerHolder.ZIndex = 5
+Instance.new("UICorner", PickerHolder).CornerRadius = UDim.new(0,8)
+
+local pickerLabel = Instance.new("TextLabel")
+pickerLabel.Parent = PickerHolder
+pickerLabel.Size = UDim2.new(1,-20,0,20)
+pickerLabel.Position = UDim2.fromOffset(10,5)
+pickerLabel.BackgroundTransparency = 1
+pickerLabel.Text = "Cor Personalizada"
+pickerLabel.TextColor3 = Color3.new(1,1,1)
+pickerLabel.Font = Enum.Font.Gotham
+pickerLabel.TextSize = 12
+pickerLabel.TextXAlignment = Enum.TextXAlignment.Left
+pickerLabel.ZIndex = 6
+
+local ColorBar = Instance.new("Frame")
+ColorBar.Parent = PickerHolder
+ColorBar.Size = UDim2.new(1,-20,0,24)
+ColorBar.Position = UDim2.new(0,10,0,32)
+ColorBar.BackgroundColor3 = Color3.new(1,1,1)
+ColorBar.ZIndex = 6
+Instance.new("UICorner", ColorBar).CornerRadius = UDim.new(0,12)
+
+local gradient = Instance.new("UIGradient")
+gradient.Color = ColorSequence.new{
+	ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255,0,0)),
+	ColorSequenceKeypoint.new(0.14, Color3.fromRGB(255,127,0)),
+	ColorSequenceKeypoint.new(0.28, Color3.fromRGB(255,255,0)),
+	ColorSequenceKeypoint.new(0.42, Color3.fromRGB(0,255,0)),
+	ColorSequenceKeypoint.new(0.57, Color3.fromRGB(0,255,255)),
+	ColorSequenceKeypoint.new(0.71, Color3.fromRGB(0,0,255)),
+	ColorSequenceKeypoint.new(0.85, Color3.fromRGB(127,0,255)),
+	ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255,0,255))
+}
+gradient.Parent = ColorBar
+
+local Knob = Instance.new("Frame")
+Knob.Parent = PickerHolder
+Knob.Size = UDim2.fromOffset(28,28)
+Knob.Position = UDim2.new(0,-4,0,30)
+Knob.BackgroundColor3 = Color3.fromRGB(255,0,0)
+Knob.BorderSizePixel = 3
+Knob.BorderColor3 = Color3.fromRGB(255,255,255)
+Knob.ZIndex = 7
+Instance.new("UICorner", Knob).CornerRadius = UDim.new(1,0)
+
+local isDragging = false
+
+local function GetColorAt(relative)
+	local keys = gradient.Color.Keypoints
+	local count = #keys
+	local scaled = relative * (count - 1)
+	local index = math.floor(scaled) + 1
+	local frac = scaled - math.floor(scaled)
+	if index >= count then return keys[count].Value end
+	local c1 = keys[index].Value
+	local c2 = keys[math.min(index + 1, count)].Value
+	return c1:Lerp(c2, frac)
+end
+
+Knob.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		isDragging = true
+		Panel.Draggable = false
+	end
+end)
+
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		isDragging = false
+		Panel.Draggable = true
+	end
+end)
+
+UIS.InputChanged:Connect(function(input)
+	if not isDragging then return end
+	local posX = input.Position.X
+	local barX = ColorBar.AbsolutePosition.X
+	local barW = ColorBar.AbsoluteSize.X
+	if barW <= 0 then return end
+	local relative = math.clamp((posX - barX) / barW, 0, 1)
+	Knob.Position = UDim2.new(relative, -4, 0, 30)
+	local cor = GetColorAt(relative)
+	Knob.BackgroundColor3 = cor
+	State.CustomColor = cor
+end)
+
+--------------------------------------------------
+-- DISCORD BUTTON
+--------------------------------------------------
+local DiscordBtn = Instance.new("TextButton")
+DiscordBtn.Parent = DiscordPage
+DiscordBtn.Size = UDim2.new(0.9,0,0,36)
+DiscordBtn.Position = UDim2.fromOffset(15,20)
+DiscordBtn.Text = "Join Discord"
+DiscordBtn.Font = Enum.Font.GothamBold
+DiscordBtn.TextSize = 14
+DiscordBtn.TextColor3 = Color3.new(1,1,1)
+DiscordBtn.BackgroundColor3 = Color3.fromRGB(90,0,160)
+DiscordBtn.ZIndex = 5
+Instance.new("UICorner", DiscordBtn).CornerRadius = UDim.new(0,8)
+DiscordBtn.MouseButton1Click:Connect(function()
+	if setclipboard then setclipboard(DISCORD_LINK) end
+	-- opcional: DiscordBtn.Text = "Link copiado!"
+end)
+
+--------------------------------------------------
+-- TAB SWITCH
+--------------------------------------------------
+local function ShowPage(p)
+	AssistAimPage.Visible = false
+	VisualPage.Visible = false
+	DiscordPage.Visible = false
+	p.Visible = true
+end
+
+TabAssistAim.MouseButton1Click:Connect(function() ShowPage(AssistAimPage) end)
+TabVisual.MouseButton1Click:Connect(function() ShowPage(VisualPage) end)
+TabDiscord.MouseButton1Click:Connect(function() ShowPage(DiscordPage) end)
+
+--------------------------------------------------
+-- TOGGLE BUTTON CLICK (ESSENCIAL!)
+--------------------------------------------------
+ToggleButton.MouseButton1Click:Connect(function()
+	Panel.Visible = not Panel.Visible
+end)
+
+--------------------------------------------------
+-- CONTEÚDO DAS ABAS
+--------------------------------------------------
+CreateCheckbox(AssistAimPage, "Assist Aim", 10, function(v) State.AssistAim = v end)
+CreateCheckbox(AssistAimPage, "Verificar Paredes", 50, function(v) State.WallCheck = v end)
+CreateCheckbox(AssistAimPage, "Mostrar FOV", 90, function(v) State.ShowFOV = v end)
+CreateSlider(AssistAimPage, "FOV Size", 140, 50, 600, 200, function(v) State.FOVSize = v end, true)
+
+CreateCheckbox(VisualPage, "ESP Box", 10, function(v) State.ESP = v end)
+CreateCheckbox(VisualPage, "Tracer", 50, function(v) State.Tracer = v end)
+CreateCheckbox(VisualPage, "RGB Color", 90, function(v) State.RGB = v end)
+CreateSlider(VisualPage, "RGB Speed", 130, 0.5, 5, 1.8, function(v) State.RGB_Speed = v end, false)
+
+-- (se quiser adicionar o resto do ESP/FOV/AssistAim logic, cole aqui embaixo)
+-- Exemplo mínimo de FOV visual (opcional):
+local FOVCircle = Drawing.new("Circle")
+FOVCircle.Thickness = 2
+FOVCircle.NumSides = 100
+FOVCircle.Radius = State.FOVSize
+FOVCircle.Filled = false
+FOVCircle.Visible = false
+FOVCircle.Position = Camera.ViewportSize / 2
+
+RunService.RenderStepped:Connect(function()
+	FOVCircle.Radius = State.FOVSize
+	FOVCircle.Visible = State.ShowFOV and State.AssistAim
+	FOVCircle.Position = Camera.ViewportSize / 2
+	-- adicione cor RGB se quiser...
+end)
